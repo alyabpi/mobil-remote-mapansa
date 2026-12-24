@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0D0F12" />
+  <title>Remote Mobil - Mekatronika Mapansa</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0D0F12;
+      color: #E5E7EB;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app-wrapper {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* HEADER BRANDING */
+    .header-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 6px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #38BDF8;
+      letter-spacing: 0.4px;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: #CBD5E1;
+    }
+
+    .device-badge {
+      background: #1E293B;
+      border: 1px solid #334155;
+      color: #38BDF8;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    /* BODI REMOTE RUGGED */
+    .remote-body {
+      flex: 1;
+      background: linear-gradient(180deg, #272A30 0%, #17191D 100%);
+      border: 3px solid #9CA3AF;
+      border-radius: 28px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: inset 0 2px 8px rgba(255,255,255,0.08), 0 12px 30px rgba(0,0,0,0.65);
+    }
+
+    /* TOMBOL RUGGED */
+    .btn-rugged {
+      background: linear-gradient(180deg, #3C4048 0%, #2C2F36 100%);
+      border: 1.5px solid #555B66;
+      border-radius: 16px;
+      color: #E5E7EB;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      touch-action: none;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.12);
+      transition: transform 0.06s ease, filter 0.06s ease;
+    }
+
+    .btn-rugged:active, .btn-rugged.pressed {
+      transform: scale(0.96);
+      background: #202328;
+      border-color: #38BDF8;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.7);
+    }
+
+    .btn-rugged.active-orange {
+      background: linear-gradient(180deg, #78350F 0%, #451A03 100%);
+      border: 2px solid #F59E0B;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
+    }
+
+    .btn-rugged.active-lamp {
+      background: linear-gradient(180deg, #52525B 0%, #3F3F46 100%);
+      border: 2px solid #FDE047;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.35);
+    }
+
+    /* BARIS ATAS */
+    .top-row {
+      display: grid;
+      grid-template-columns: 1fr 1.45fr 1fr;
+      gap: 10px;
+      height: 86px;
+    }
+
+    .top-btn-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .status-panel {
+      background: #15171A;
+      border: 1.5px solid #3E434C;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      gap: 4px;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .status-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #9CA3AF;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #FACC15;
+      box-shadow: 0 0 6px #FACC15;
+    }
+
+    .dot.green { background: #22C55E; box-shadow: 0 0 8px #22C55E; }
+    .dot.yellow { background: #FACC15; box-shadow: 0 0 8px #FACC15; }
+    .dot.red { background: #EF4444; box-shadow: 0 0 8px #EF4444; }
+
+    .status-text {
+      font-size: 10px;
+      font-weight: 800;
+      color: #F1F5F9;
+    }
+
+    /* D-PAD TENGAH */
+    .dpad-area {
+      flex: 1;
+      display: grid;
+      grid-template-rows: 1fr 1.25fr 1fr;
+      grid-template-columns: 1fr 72px 1fr;
+      gap: 8px;
+      align-items: stretch;
+      justify-items: stretch;
+    }
+
+    .btn-forward { grid-column: 1 / 4; justify-self: center; width: 48%; }
+    .btn-left    { grid-row: 2; grid-column: 1; }
+    .btn-stop    { grid-row: 2; grid-column: 2; align-self: center; height: 72px; border-radius: 14px; }
+    .btn-right   { grid-row: 2; grid-column: 3; }
+    .btn-backward{ grid-column: 1 / 4; grid-row: 3; justify-self: center; width: 48%; }
+
+    .dpad-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    /* BARIS BAWAH: SEIN KIRI | LAMPU DEPAN | SEIN KANAN */
+    .bottom-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      height: 92px;
+    }
+
+    .bottom-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    /* MODAL PENGATURAN SISWA */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #1E293B;
+      border: 1.5px solid #475569;
+      border-radius: 20px;
+      padding: 18px;
+      color: #F8FAFC;
+    }
+
+    .modal-card h2 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      color: #38BDF8;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #CBD5E1;
+      margin-bottom: 5px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0F172A;
+      color: #FFFFFF;
+      font-size: 14px;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    .hint-box {
+      background: #0F172A;
+      border: 1px dashed #38BDF8;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 11.5px;
+      color: #E2E8F0;
+      margin-bottom: 12px;
+    }
+
+    .code-snippet {
+      display: block;
+      background: #020617;
+      padding: 8px;
+      border-radius: 6px;
+      margin-top: 6px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #4ADE80;
+      word-break: break-all;
+      -webkit-user-select: all;
+      user-select: all;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-ui {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-save { background: #0284C7; color: #FFF; }
+    .btn-copy { background: #334155; color: #38BDF8; }
+    .btn-cancel { background: #475569; color: #FFF; }
+  </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <!-- HEADER MEKATRONIKA MAPANSA -->
+  <div class="header-brand">
+    <div class="brand-left">
+      <svg width="34" height="34" viewBox="0 0 24 24">
+        <path fill="#38BDF8" d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z"/>
+        <path fill="#FACC15" d="M13,9l-3,4h2v3l3,-4h-2z"/>
+      </svg>
+      <div>
+        <div class="brand-title">MEKATRONIKA MAPANSA</div>
+        <div class="brand-sub">APLIKASI REMOTE MOBIL</div>
+      </div>
+    </div>
+    <div id="badgeDevice" class="device-badge" title="Klik untuk ganti ID Siswa">ID: mobil01</div>
+  </div>
+
+  <!-- BODI REMOTE -->
+  <div class="remote-body">
+    <!-- BARIS ATAS -->
+    <div class="top-row">
+      <div id="btnRefresh" class="btn-rugged">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="#E5E7EB">
+          <path d="M17.65,6.35A7.958,7.958 0,0 0,12 4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08A5.99,5.99 0,0 1,12 18c-3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z"/>
+        </svg>
+        <span class="top-btn-label">REFRESH</span>
+      </div>
+
+      <div class="status-panel">
+        <div class="status-title">STATUS KONEKSI</div>
+        <svg width="26" height="26" viewBox="0 0 24 24">
+          <circle cx="12" cy="11" r="1.6" fill="#D1D5DB"/>
+          <path fill="#D1D5DB" d="M11.1,12.8L12.9,12.8L13.7,20L10.3,20Z"/>
+          <path d="M8.5,14.5 C6.8,12.6 6.8,9.4 8.5,7.5" stroke="#D1D5DB" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <path d="M15.5,14.5 C17.2,12.6 17.2,9.4 15.5,7.5" stroke="#D1D5DB" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <path d="M5.8,16.8 C3.1,13.6 3.1,8.4 5.8,5.2" stroke="#D1D5DB" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <path d="M18.2,16.8 C20.9,13.6 20.9,8.4 18.2,5.2" stroke="#D1D5DB" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        </svg>
+        <div class="status-indicator">
+          <span id="statusDot" class="dot yellow"></span>
+          <span id="statusText" class="status-text">MENGHUBUNGKAN</span>
+        </div>
+      </div>
+
+      <div id="btnSettings" class="btn-rugged">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="#E5E7EB">
+          <path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z"/>
+        </svg>
+        <span class="top-btn-label">PENGATURAN</span>
+      </div>
+    </div>
+
+    <!-- D-PAD TENGAH -->
+    <div class="dpad-area">
+      <div id="btnForward" class="btn-rugged btn-forward">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#D1D5DB"><path d="M12,5 L20,18 L4,18 Z"/></svg>
+        <span class="dpad-label">MAJU</span>
+      </div>
+
+      <div id="btnLeft" class="btn-rugged btn-left">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="#D1D5DB">
+          <path d="M17,19 L17,12 C17,9.79 15.21,8 13,8 L9,8 L9,5 L4,9.5 L9,14 L9,11 L13,11 C13.55,11 14,11.45 14,12 L14,19 Z"/>
+        </svg>
+        <span class="dpad-label">BELOK<br>KIRI</span>
+      </div>
+
+      <div id="btnStop" class="btn-rugged btn-stop">
+        <span style="font-size:10px; font-weight:800; color:#9CA3AF;">STOP</span>
+      </div>
+
+      <div id="btnRight" class="btn-rugged btn-right">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="#D1D5DB">
+          <path d="M7,19 L7,12 C7,9.79 8.79,8 11,8 L15,8 L15,5 L20,9.5 L15,14 L15,11 L11,11 C10.45,11 10,11.45 10,12 L10,19 Z"/>
+        </svg>
+        <span class="dpad-label">BELOK<br>KANAN</span>
+      </div>
+
+      <div id="btnBackward" class="btn-rugged btn-backward">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#D1D5DB"><path d="M4,6 L20,6 L12,19 Z"/></svg>
+        <span class="dpad-label">MUNDUR</span>
+      </div>
+    </div>
+
+    <!-- BARIS BAWAH -->
+    <div class="bottom-row">
+      <div id="btnSeinLeft" class="btn-rugged">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round">
+          <path d="M3,12 L11,5 L11,9 L21,9 L21,15 L11,15 L11,19 Z"/>
+        </svg>
+        <span class="bottom-label">SEIN<br>KIRI</span>
+      </div>
+
+      <div id="btnLamp" class="btn-rugged">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round">
+          <path d="M11,6 C17,6 21,8.5 21,12 C21,15.5 17,18 11,18 C10,14 10,10 11,6 Z"/>
+          <path d="M2,7 L8,9 M2,10.5 L8,11.5 M2,14 L8,13.5 M2,17.5 L8,16"/>
+        </svg>
+        <span class="bottom-label">LAMPU<br>DEPAN</span>
+      </div>
+
+      <div id="btnSeinRight" class="btn-rugged">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round">
+          <path d="M21,12 L13,5 L13,9 L3,9 L3,15 L13,15 L13,19 Z"/>
+        </svg>
+        <span class="bottom-label">SEIN<br>KANAN</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TOOL PENGATURAN PER SISWA -->
+<div id="settingsModal" class="modal-overlay">
+  <div class="modal-card">
+    <h2>Pengaturan Perangkat Siswa</h2>
+
+    <div class="form-group">
+      <label for="inputDeviceId">ID Mobil / Nama Siswa (Unik per Siswa)</label>
+      <input id="inputDeviceId" type="text" placeholder="contoh: andi-01" />
+    </div>
+
+    <div class="form-group">
+      <label for="inputGroupPrefix">Prefix Kelas / Sekolah</label>
+      <input id="inputGroupPrefix" type="text" value="mekatronika/mapansa" />
+    </div>
+
+    <div class="form-group">
+      <label for="inputBrokerUrl">Broker MQTT WebSocket (WSS)</label>
+      <input id="inputBrokerUrl" type="text" value="wss://broker.emqx.io:8084/mqtt" />
+    </div>
+
+    <div class="hint-box">
+      <strong>Salin 1 baris ini ke file <code>sketch.ino</code> Wokwi Anda:</strong>
+      <code id="wokwiSnippet" class="code-snippet">String topicPrefix = "mekatronika/mapansa/mobil01";</code>
+      <div class="btn-row">
+        <button id="btnCopySnippet" class="btn-ui btn-copy" type="button">Salin Kode Wokwi</button>
+        <button id="btnCopyLink" class="btn-ui btn-copy" type="button">Salin Link Siswa</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnCloseModal" class="btn-ui btn-cancel" type="button">Batal</button>
+      <button id="btnSaveSettings" class="btn-ui btn-save" type="button">Simpan & Hubungkan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Baca parameter URL ?id=... jika guru membagikan link khusus siswa
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlDeviceId = urlParams.get("id");
+
+  const config = {
+    deviceId: urlDeviceId || localStorage.getItem("rm_device_id") || "mobil01",
+    groupPrefix: localStorage.getItem("rm_group_prefix") || "mekatronika/mapansa",
+    brokerUrl: localStorage.getItem("rm_broker_url") || "wss://broker.emqx.io:8084/mqtt"
+  };
+
+  if (urlDeviceId) {
+    localStorage.setItem("rm_device_id", urlDeviceId);
+  }
+
+  let client = null;
+  let state = { left: false, lamp: false, right: false };
+
+  const statusDot = document.getElementById("statusDot");
+  const statusText = document.getElementById("statusText");
+  const badgeDevice = document.getElementById("badgeDevice");
+
+  function getTopicPrefix() {
+    const cleanGroup = config.groupPrefix.replace(/^\/+|\/+$/g, "");
+    const cleanId = config.deviceId.replace(/[^a-zA-Z0-9_-]/g, "") || "mobil01";
+    return `${cleanGroup}/${cleanId}`;
+  }
+
+  function updateBadge() {
+    badgeDevice.textContent = `ID: ${config.deviceId}`;
+  }
+
+  function setStatus(text, color) {
+    statusText.textContent = text;
+    statusDot.className = `dot ${color}`;
+  }
+
+  function vibrate() {
+    if (navigator.vibrate) navigator.vibrate(18);
+  }
+
+  function connectMqtt() {
+    if (client) {
+      try { client.end(true); } catch (e) {}
+    }
+
+    setStatus("MENGHUBUNGKAN", "yellow");
+    const prefix = getTopicPrefix();
+    const clientId = "WebRemote-" + Math.random().toString(16).slice(2, 10);
+
+    client = mqtt.connect(config.brokerUrl, {
+      clientId,
+      clean: true,
+      connectTimeout: 8000,
+      reconnectPeriod: 3000
+    });
+
+    client.on("connect", () => {
+      setStatus("CEK ESP32...", "yellow");
+      client.subscribe(`${prefix}/status`);
+      client.publish(`${prefix}/cmd`, "PING");
+    });
+
+    client.on("message", (topic, payload) => {
+      const msg = payload.toString().trim();
+      if (topic === `${prefix}/status`) {
+        if (msg === "ESP32_ONLINE") {
+          setStatus("TERHUBUNG", "green");
+        } else {
+          setStatus("ESP32 OFFLINE", "yellow");
+        }
+      }
+    });
+
+    client.on("reconnect", () => setStatus("MENGHUBUNGKAN", "yellow"));
+    client.on("offline", () => setStatus("TERPUTUS", "red"));
+    client.on("error", () => setStatus("GAGAL", "red"));
+  }
+
+  function publish(subTopic, payload) {
+    if (client && client.connected) {
+      client.publish(`${getTopicPrefix()}/${subTopic}`, payload);
+    }
+  }
+
+  // Kontrol Multi-touch (Pointer Events agar lancar di Android & iPhone)
+  function bindHoldButton(el, subTopic, downVal, upVal) {
+    let activePointerId = null;
+
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      activePointerId = e.pointerId;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add("pressed");
+      vibrate();
+      publish(subTopic, downVal);
+    });
+
+    const release = (e) => {
+      if (activePointerId === e.pointerId) {
+        activePointerId = null;
+        el.classList.remove("pressed");
+        publish(subTopic, upVal);
+      }
+    };
+
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+  }
+
+  bindHoldButton(document.getElementById("btnForward"), "throttle", "FORWARD", "STOP");
+  bindHoldButton(document.getElementById("btnBackward"), "throttle", "BACKWARD", "STOP");
+  bindHoldButton(document.getElementById("btnLeft"), "steer", "LEFT", "CENTER");
+  bindHoldButton(document.getElementById("btnRight"), "steer", "RIGHT", "CENTER");
+
+  document.getElementById("btnStop").addEventListener("click", () => {
+    vibrate();
+    publish("throttle", "STOP");
+    publish("steer", "CENTER");
+  });
+
+  // Tombol Toggle: Sein Kiri, Lampu Depan, Sein Kanan
+  const btnSeinLeft = document.getElementById("btnSeinLeft");
+  const btnLamp = document.getElementById("btnLamp");
+  const btnSeinRight = document.getElementById("btnSeinRight");
+
+  btnSeinLeft.addEventListener("click", () => {
+    vibrate();
+    state.left = !state.left;
+    btnSeinLeft.classList.toggle("active-orange", state.left);
+    publish("left", state.left ? "ON" : "OFF");
+  });
+
+  btnLamp.addEventListener("click", () => {
+    vibrate();
+    state.lamp = !state.lamp;
+    btnLamp.classList.toggle("active-lamp", state.lamp);
+    publish("lamp", state.lamp ? "ON" : "OFF");
+  });
+
+  btnSeinRight.addEventListener("click", () => {
+    vibrate();
+    state.right = !state.right;
+    btnSeinRight.classList.toggle("active-orange", state.right);
+    publish("right", state.right ? "ON" : "OFF");
+  });
+
+  // Refresh
+  document.getElementById("btnRefresh").addEventListener("click", () => {
+    vibrate();
+    if (client && client.connected) {
+      setStatus("CEK ESP32...", "yellow");
+      publish("cmd", "PING");
+    } else {
+      connectMqtt();
+    }
+  });
+
+  // Modal Pengaturan Siswa
+  const modal = document.getElementById("settingsModal");
+  const inputDeviceId = document.getElementById("inputDeviceId");
+  const inputGroupPrefix = document.getElementById("inputGroupPrefix");
+  const inputBrokerUrl = document.getElementById("inputBrokerUrl");
+  const wokwiSnippet = document.getElementById("wokwiSnippet");
+
+  function refreshSnippet() {
+    const g = inputGroupPrefix.value.trim().replace(/^\/+|\/+$/g, "") || "mekatronika/mapansa";
+    const d = inputDeviceId.value.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "mobil01";
+    wokwiSnippet.textContent = `String topicPrefix = "${g}/${d}";`;
+  }
+
+  function openSettings() {
+    inputDeviceId.value = config.deviceId;
+    inputGroupPrefix.value = config.groupPrefix;
+    inputBrokerUrl.value = config.brokerUrl;
+    refreshSnippet();
+    modal.classList.add("open");
+  }
+
+  inputDeviceId.addEventListener("input", refreshSnippet);
+  inputGroupPrefix.addEventListener("input", refreshSnippet);
+
+  document.getElementById("btnSettings").addEventListener("click", openSettings);
+  badgeDevice.addEventListener("click", openSettings);
+
+  document.getElementById("btnCloseModal").addEventListener("click", () => {
+    modal.classList.remove("open");
+  });
+
+  document.getElementById("btnSaveSettings").addEventListener("click", () => {
+    config.deviceId = inputDeviceId.value.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "mobil01";
+    config.groupPrefix = inputGroupPrefix.value.trim().replace(/^\/+|\/+$/g, "") || "mekatronika/mapansa";
+    config.brokerUrl = inputBrokerUrl.value.trim() || "wss://broker.emqx.io:8084/mqtt";
+
+    localStorage.setItem("rm_device_id", config.deviceId);
+    localStorage.setItem("rm_group_prefix", config.groupPrefix);
+    localStorage.setItem("rm_broker_url", config.brokerUrl);
+
+    updateBadge();
+    modal.classList.remove("open");
+    connectMqtt();
+  });
+
+  document.getElementById("btnCopySnippet").addEventListener("click", () => {
+    navigator.clipboard.writeText(wokwiSnippet.textContent);
+    alert("Kode Wokwi berhasil disalin! Tempelkan di sketch.ino");
+  });
+
+  document.getElementById("btnCopyLink").addEventListener("click", () => {
+    const id = inputDeviceId.value.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "mobil01";
+    const baseUrl = window.location.href.split("?")[0];
+    const studentUrl = `${baseUrl}?id=${encodeURIComponent(id)}`;
+    navigator.clipboard.writeText(studentUrl);
+    alert("Link khusus siswa disalin:\n" + studentUrl);
+  });
+
+  updateBadge();
+  connectMqtt();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "Remote Mobil - Mekatronika Mapansa",
+  "short_name": "Remote Mobil",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0D0F12",
+  "theme_color": "#181A1D"
+}
